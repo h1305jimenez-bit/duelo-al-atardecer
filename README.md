@@ -4,16 +4,15 @@ Un duelo del viejo oeste en primera persona que se juega con la mano delante de 
 
 ## Cómo se juega
 
-1. Abre la página y pulsa **Cámara**. Da permiso para usarla.
-2. Haz una pistola con la mano: **índice y corazón estirados**, anular y meñique doblados, pulgar arriba.
-3. Baja la mano **por debajo de la línea amarilla** (la funda) y quédate quieto. El duelo empieza solo.
-4. Al sonar la campana y ver **¡FUEGO!**, sube la mano por encima de la línea roja: desenfundas.
-5. Apunta con los dedos y **baja el pulgar** como si soltaras el martillo (o da un golpe de muñeca hacia arriba) para disparar.
-6. Muestra la **mano abierta** para seguir al siguiente duelo.
+1. Abre la página y pulsa **Cámara**. Da permiso para usarla. La primera vez sale un **tutorial** paso a paso (también está en **Menú → Tutorial con la mano**).
+2. Mano **relajada** (abierta o en puño) = el revólver está en la funda. Espera así.
+3. Al sonar la campana y ver **¡FUEGO!**, **haz la pistola con la mano**: índice y corazón estirados hacia la pantalla, anular y meñique doblados. En ese momento desenfundas y disparas hacia donde apuntan tus dedos.
+4. Para otro tiro, relaja la mano y vuelve a hacer la pistola.
+5. Muestra la **mano abierta** para seguir al siguiente duelo.
 
-Si subes la pistola antes de la campana, es trampa y pierdes una vida. También se puede jugar sin cámara, tocando la pantalla o con el ratón.
+Si haces la pistola antes de la campana, es trampa y pierdes una vida. También se puede jugar sin cámara, tocando la pantalla o con el ratón.
 
-**Duelo a dos:** dos personas delante de la misma cámara, cada una en su lado. Gana quien desenfunda primero después de la campana.
+**Duelo a dos:** dos personas delante de la misma cámara, cada una en su lado. Gana quien hace la pistola primero después de la campana.
 
 ## Publicarlo con GitHub Pages
 

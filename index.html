@@ -72,6 +72,7 @@ kbd{font:600 14px "Work Sans",sans-serif;background:#5b3424;border-radius:5px;pa
   <div class="wrap">
     <div class="top"><h1>Duelo al atardecer</h1><button id="bClose">Volver al duelo</button></div>
     <div class="controls">
+      <button id="bTut">Tutorial con la mano</button>
       <button id="bSolo">Nuevo modo historia</button>
       <button id="bDuo" class="alt">Duelo a dos</button>
       <button id="bSnd" class="alt">Sonido: sí</button>
@@ -85,7 +86,7 @@ kbd{font:600 14px "Work Sans",sans-serif;background:#5b3424;border-radius:5px;pa
 
     <h2>Cómo se juega</h2>
     <div class="how">
-      <div><strong>Con la cámara</strong><p>Pulsa <b>Cámara</b> y da permiso. Haz una pistola con la mano: <b>índice y corazón estirados</b>, anular y meñique doblados, pulgar arriba. Mano <b>abajo</b> (bajo la línea amarilla) es la funda; súbela por encima de la línea roja para desenfundar. Apunta con los dedos y <b>baja el pulgar</b> (o da un golpe de muñeca hacia arriba) para disparar. Mano abierta para seguir.</p></div>
+      <div><strong>Con la cámara</strong><p>Pulsa <b>Cámara</b> y da permiso; la primera vez sale un tutorial. Mano <b>relajada</b> (abierta o en puño) = revólver en la funda. Cuando suene la campana, <b>haz la pistola</b>: índice y corazón estirados hacia la pantalla, anular y meñique doblados. En cuanto la haces, desenfundas y disparas hacia donde apuntan tus dedos. Para otro tiro, relaja la mano y vuelve a hacer la pistola. Mano abierta para seguir.</p></div>
     <div><strong>1. Quieto</strong><p>Espera la campana y el grito de <b>¡FUEGO!</b> Si tocas antes, es trampa y pierdes una vida. Ojo con las palabras parecidas.</p></div>
       <div><strong>2. Desenfunda</strong><p>Toca la pantalla (o pulsa <kbd>Espacio</kbd> o haz clic). Tu revólver sube desde la funda.</p></div>
       <div><strong>3. Dispara</strong><p>Toca al rival (o apunta con el ratón y haz clic). El pulso tiembla más con cada rival. Darle al sombrero lo hace rendirse y vale más.</p></div>
@@ -156,9 +157,9 @@ let fx=[],hats=[],shake=0,res=null,pend=null;
 let mx=-1,my=-1,crow=null,weed=null,last=now();
 const motes=Array.from({length:40},()=>({x:Math.random(),y:.3+Math.random()*.6,v:.01+Math.random()*.03,r:Math.random()*1.8+.5}));
 const riv=()=>mode=='solo'?RIVALS[lvl]:{name:'',time:1e9,sway:0,move:0,feints:3};
-const setPhase=p=>{phase=p;ps=now();hold={k:'',t:0};hist=[];hud()};
+const setPhase=p=>{phase=p;ps=now();hold={k:'',t:0};hist=[];cock=0;hud()};
 const dm=()=>mode=='solo'?gun().draw:110;
-let camOn=false,camMsg='',video=null,landmarker=null,lastVT=-1,handsNow=[],hold={k:'',t:0},hammer={armed:0},hist=[];
+let camOn=false,camMsg='',video=null,landmarker=null,lastVT=-1,handsNow=[],hold={k:'',t:0},hammer={armed:0},hist=[],tut=null,cock=0,wasGun=0,lastHand=0;
 const rt=()=>Math.round(riv().time*(camOn?1.3:1));
 
 /* ---------- sonido ---------- */
@@ -332,12 +333,14 @@ function press(side){
 cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top});
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();const r=cv.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top;
+  if(tut){tutTap(mx,my);return}
   press(mx<W/2?0:1);
 });
 window.addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(!panel.hidden){if(e.code=='Escape')openPanel(false);return}
   const onBtn=e.target&&e.target.tagName=='BUTTON';
+  if(tut){if(e.code=='Escape')endTut();return}
   if(e.code=='Space'||e.code=='Enter'){if(onBtn)return;e.preventDefault();press(-1)}
   else if(e.code=='KeyA'&&(mode=='duo'||phase=='menu'))press(mode=='duo'?0:-1);
   else if(e.code=='KeyL'&&(mode=='duo'||phase=='menu'))press(mode=='duo'?1:-1);
@@ -347,6 +350,7 @@ const openPanel=v=>{panel.hidden=!v;if(v)panel.scrollTop=0;else if(document.acti
 $('bMenu').addEventListener('click',e=>{if(phase=='wait'||phase=='fire')return;openPanel(true);e.currentTarget.blur()});
 $('bClose').addEventListener('click',()=>{au();openPanel(false)});
 $('bSolo').addEventListener('click',()=>{au();startSolo();openPanel(false)});
+$('bTut').addEventListener('click',()=>{au();openPanel(false);startTut()});
 $('bDuo').addEventListener('click',()=>{au();startDuo();openPanel(false)});
 $('bSnd').addEventListener('click',e=>{muted=!muted;e.currentTarget.textContent='Sonido: '+(muted?'no':'sí')});
 const fsOk=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
@@ -792,25 +796,25 @@ function overlay(t){
       T(`Rival ${lvl+1} de ${RIVALS.length}`,cx,H*.085,15,'#d0b08f','Work Sans','center','600');
       T(r.name,cx,H*.145,44,'#f6a23c','Rye');
       T(`«${r.quote}»`,cx,H*.21,18,'#fbecd2');
-      T(`Dispara en ${rt()} ms · `+(camOn?'Baja la mano a la funda para empezar':'Toca cuando estés listo'),cx,H*.28,15,'#f6c46a','Work Sans','center','600');
+      T(`Dispara en ${rt()} ms · `+(camOn?'Relaja la mano (sin pistola) para empezar':'Toca cuando estés listo'),cx,H*.28,15,'#f6c46a','Work Sans','center','600');
     }else{
       T('Duelo a dos · al mejor de 5',cx,H*.1,34,'#f6a23c','Rye');
       T('Jugador 1: tecla A o toca la mitad izquierda',cx,H*.17,17,'#fbecd2');
       T('Jugador 2: tecla L o toca la mitad derecha',cx,H*.22,17,'#fbecd2');
-      T((camOn?'Los dos: bajen la mano a la funda para empezar':'Nadie se mueve hasta la campana · Toca para empezar'),cx,H*.285,15,'#f6c46a','Work Sans','center','600');
+      T((camOn?'Los dos: manos relajadas para empezar':'Nadie se mueve hasta la campana · Toca para empezar'),cx,H*.285,15,'#f6c46a','Work Sans','center','600');
     }
   }else if(phase=='wait'){
     const g=ctx.createRadialGradient(cx,H*.5,H*.2,cx,H*.5,W*.75);g.addColorStop(0,'rgba(20,5,5,0)');g.addColorStop(1,`rgba(20,5,5,${clamp(el/3000)*.5})`);
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
     T('Listos'+'.'.repeat(1+Math.floor(el/500)%3),cx,H*.08,30,'#fbecd2','Rye');
-    T(camOn?'Mano en la funda, quieta hasta la campana':'Quieto hasta oír la campana',cx,H*.14,15,'#fbecd2');
+    T(camOn?'Mano relajada. ¡No hagas la pistola hasta la campana!':'Quieto hasta oír la campana',cx,H*.14,15,'#fbecd2');
     if(word&&t-word.t<650)T(word.s,cx,H*.24,66,'#fff3dc','Rye');
   }else if(phase=='fire'){
     const k=clamp(el/140),sz=66+40*(1-k);
     if(el<80){ctx.fillStyle=`rgba(255,240,210,${.35*(1-el/80)})`;ctx.fillRect(0,0,W,H)}
     T('¡FUEGO!',cx,H*.14,sz,'#ff4a2a','Rye');
     T(`${Math.round(el)} ms`,W-16,H*.06,18,'#fbecd2','Work Sans','right','600');
-    if(mode=='solo'){const left=gun().ammo-shots;T(P.drawn?(left>0?(camOn?`Apunta con los dedos y baja el pulgar · Balas: ${left}`:`¡Dispara al rival! · Balas: ${left}`):'¡Sin balas!'):(camOn?'¡Sube la mano y desenfunda!':'¡Toca para desenfundar!'),cx,H*.95,16,'#fbecd2','Work Sans','center','600')}
+    if(mode=='solo'){const left=gun().ammo-shots;T(P.drawn?(left>0?(camOn?`Apunta y vuelve a hacer la pistola · Balas: ${left}`:`¡Dispara al rival! · Balas: ${left}`):'¡Sin balas!'):(camOn?'¡Haz la pistola con la mano!':'¡Toca para desenfundar!'),cx,H*.95,16,'#fbecd2','Work Sans','center','600')}
   }else if(phase=='result'&&res&&el>350){
     band(H*.02,H*.3);
     T(res.title,cx,H*.11,38,res.win?'#f6a23c':'#ff8a6a','Rye');
@@ -915,10 +919,12 @@ async function startCam(){
       const opts=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
       try{landmarker=await v.HandLandmarker.createFromOptions(files,opts('GPU'))}catch(e){landmarker=await v.HandLandmarker.createFromOptions(files,opts('CPU'))}
     }
-    camOn=true;camMsg='';camBtn.textContent='Cámara: sí';hud();
+    camOn=true;camMsg='';camBtn.textContent='Cámara: sí';lastHand=now();hud();
+    let seen=0;try{seen=localStorage.getItem('duelo-tut')}catch(e){}
+    if(!seen&&!tut&&(phase=='menu'||phase=='intro'||phase=='result'||phase=='over'))startTut();
   }catch(e){
-    camMsg=e&&e.name=='NotAllowedError'?'No diste permiso para la cámara. Puedes jugar tocando la pantalla.':'No se pudo abrir la cámara o el lector de manos.';
-    stopCam(1);setTimeout(()=>{if(!camOn)camMsg=''},5000);
+    camMsg=e&&e.name=='NotAllowedError'?'No diste permiso para la cámara. Puedes jugar tocando la pantalla.':'No se pudo abrir la cámara o el lector de manos ('+((e&&(e.message||e.name))||'error')+'). Prueba en Chrome o Safari actualizados.';
+    stopCam(1);setTimeout(()=>{if(!camOn)camMsg=''},9000);
   }
 }
 function stopCam(keep){
@@ -929,23 +935,33 @@ function stopCam(keep){
 camBtn.addEventListener('click',e=>{au();startCam();e.currentTarget.blur()});
 
 const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-function readHand(l){
-  const w=l[0],palm=D(w,l[9])||.001;
-  const ext=(tip,pip)=>D(w,l[tip])>D(w,l[pip])*1.12;
-  const fi=[ext(8,6),ext(12,10),ext(16,14),ext(20,18)];
-  const thumb=D(l[4],l[5])/palm,thumbOut=D(l[4],l[9])/palm;
-  const cx=1-(w.x+l[5].x+l[9].x+l[17].x)/4,cy=(w.y+l[5].y+l[9].y+l[17].y)/4;
-  const gun=fi[0]&&fi[1]&&!fi[2]&&!fi[3];
-  const open=fi.every(Boolean)&&thumbOut>.6;
-  const fist=!fi.some(Boolean);
-  return{l,cx,cy,tx:1-(l[8].x+l[12].x)/2,ty:(l[8].y+l[12].y)/2,gun,open,fist,thumb,low:cy>.6,high:cy<.5,
-    name:gun?'Pistola':open?'Mano abierta':fist?'Puño':fi[0]&&!fi[1]?'Un dedo':'Mano'};
+const D3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z||0)-(b.z||0));
+// ¿dedo estirado? Se mide en 3D (ángulo de la articulación), así funciona aunque apunte a la cámara
+function bend(L,m,p,q){
+  const v1=[L[p].x-L[m].x,L[p].y-L[m].y,(L[p].z||0)-(L[m].z||0)],v2=[L[q].x-L[p].x,L[q].y-L[p].y,(L[q].z||0)-(L[p].z||0)];
+  const n=Math.hypot(...v1)*Math.hypot(...v2)||1;return(v1[0]*v2[0]+v1[1]*v2[1]+v1[2]*v2[2])/n;
 }
+function readHand(l,w3){
+  const L=w3&&w3.length==21?w3:l;
+  const cs=[bend(L,5,6,8),bend(L,9,10,12),bend(L,13,14,16),bend(L,17,18,20)];
+  const fi=cs.map(c=>c>.55),curl=cs.map(c=>c<.45);
+  const palm=D3(L[0],L[9])||.001;
+  const thumb=D3(L[4],L[5])/palm,thumbOut=D3(L[4],L[9])/palm;
+  const w=l[0],cx=1-(w.x+l[5].x+l[9].x+l[17].x)/4,cy=(w.y+l[5].y+l[9].y+l[17].y)/4;
+  const gun=fi[0]&&curl[2]&&curl[3];
+  const open=fi.every(Boolean)&&thumbOut>.6;
+  const fist=curl.every(Boolean);
+  return{l,cs,fi,curl,cx,cy,tx:1-(fi[1]?(l[8].x+l[12].x)/2:l[8].x),ty:fi[1]?(l[8].y+l[12].y)/2:l[8].y,gun,open,fist,thumb,
+    name:gun?'Pistola':open?'Mano abierta':fist?'Puño':'Mano'};
+}
+const aimOf=h=>[W*(.5+(h.tx-.5)*1.9),H*(.42+(h.ty-.3)*1.9)];
 function camDetect(t){
   if(!camOn||!video||video.readyState<2||!landmarker)return;
   if(video.currentTime===lastVT)return;lastVT=video.currentTime;
   let r;try{r=landmarker.detectForVideo(video,t)}catch(e){return}
-  handsNow=(r&&r.landmarks||[]).map(readHand).sort((a,b)=>a.cx-b.cx);
+  handsNow=(r&&r.landmarks||[]).map((l,i)=>readHand(l,r.worldLandmarks&&r.worldLandmarks[i])).sort((a,b)=>a.cx-b.cx);
+  if(handsNow.length)lastHand=t;
+  if(tut){tutLogic(t);return}
   camLogic(t);
 }
 const holdFor=(k,ok,t,ms)=>{if(!ok){if(hold.k==k)hold={k:'',t:0};return false}if(hold.k!=k)hold={k,t};return t-hold.t>=ms};
@@ -956,59 +972,139 @@ function camLogic(t){
   if(phase=='menu'){if(holdFor('m',all.some(x=>x.open),t,700))press(-1);return}
   if(phase=='result'||phase=='over'||phase=='victory'){if(t-ps>1000&&holdFor('r',all.some(x=>x.open),t,600))press(-1);return}
   if(phase=='intro'){
-    const ok=mode=='solo'?!!(h&&h.low):(all.length>=2&&all.every(x=>x.low));
+    const ok=mode=='solo'?!!(h&&!h.gun):(all.length>=2&&all.every(x=>!x.gun));
     if(t-ps>700&&holdFor('i',ok,t,900))beginWait();
     return;
   }
   if(mode=='solo'){
-    if(phase=='wait'){if(h&&h.gun&&h.high)foul();return}
+    if(phase=='wait'){if(h&&h.gun&&holdFor('f',1,t,90))foul();else if(!(h&&h.gun))holdFor('f',0,t,0);return}
     if(phase!='fire'||!h)return;
-    // apuntar con la punta de los dos dedos
-    const ax0=W*(.5+(h.tx-.5)*1.9),ay0=H*(.42+(h.ty-.3)*1.9);
+    const[ax0,ay0]=aimOf(h);
     mx=mx<0?ax0:lerp(mx,ax0,.55);my=my<0?ay0:lerp(my,ay0,.55);
-    hist.push({t,x:mx,y:my,ty:h.ty});hist=hist.filter(q=>t-q.t<450);
-    if(!P.drawn){if(h.gun&&h.high){P.drawn=1;P.ds=t;clk();hammer.armed=h.thumb>.45?1:0}return}
-    if(t-P.ds<dm()||shots>=gun().ammo)return;
-    if(h.thumb>.45)hammer.armed=1;
-    let go=false,ax=mx,ay=my;
-    if(hammer.armed&&h.thumb<.3){go=true;hammer.armed=0}
-    const old=hist.find(q=>t-q.t<=170);
-    if(!go&&old&&t-P.ds>300&&old.ty-h.ty>.09){go=true;const pre=hist.find(q=>t-q.t<=280)||old;ax=pre.x;ay=pre.y}
-    if(go){hist=[];const w=sway(t);shoot(ax+w[0],ay+w[1])}
+    // cada vez que formas la pistola, se arma un tiro
+    if(h.gun&&!wasGun){cock=1;if(!P.drawn){P.drawn=1;P.ds=t;clk()}hammer.armed=h.thumb>.45?1:0}
+    wasGun=h.gun;
+    if(!P.drawn||t-P.ds<dm()||shots>=gun().ammo)return;
+    let go=false;
+    if(cock&&h.gun){go=true;cock=0}
+    else if(h.gun){if(h.thumb>.45)hammer.armed=1;if(hammer.armed&&h.thumb<.3){go=true;hammer.armed=0}}
+    if(go){const w=sway(t);shoot(mx+w[0],my+w[1])}
   }else{
     if(phase!='wait'&&phase!='fire')return;
     all.slice(0,2).forEach((x,i)=>{
       const side=all.length==1?(x.cx<.5?0:1):i;
-      if(x.gun&&x.high){if(phase=='wait')duoFoul(side);else duoWin(side,t)}
+      if(x.gun){if(phase=='wait')duoFoul(side);else duoWin(side,t)}
     });
   }
 }
 const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 function camPreview(t){
   if(camMsg)T(camMsg,W/2,H*.52,17,'#fff3dc','Work Sans','center','600');
+  if(tut){drawTut(t);return}
   if(!camOn||!video||video.readyState<2)return;
   const pw=Math.min(W*.3,240),ph=pw*.75,x=10,y=H-ph-10;
   g0(ctx,()=>{ctx.beginPath();ctx.rect(x,y,pw,ph);ctx.clip();ctx.translate(x+pw,y);ctx.scale(-1,1);ctx.drawImage(video,0,0,pw,ph)});
   ctx.fillStyle='rgba(20,8,5,.25)';ctx.fillRect(x,y,pw,ph);
-  ctx.setLineDash([5,4]);
-  line(ctx,[[x,y+ph*.6],[x+pw,y+ph*.6]],1.5,'rgba(255,215,122,.95)');
-  line(ctx,[[x,y+ph*.5],[x+pw,y+ph*.5]],1.5,'rgba(255,110,80,.95)');
-  ctx.setLineDash([]);
-  ctx.font='600 11px "Work Sans",sans-serif';ctx.textAlign='right';ctx.textBaseline='bottom';
-  ctx.fillStyle='#ff8a6a';ctx.fillText('desenfunda',x+pw-4,y+ph*.5-2);ctx.textBaseline='top';ctx.fillStyle='#ffd77a';ctx.fillText('funda',x+pw-4,y+ph*.6+2);
-  handsNow.forEach(hd=>{
-    const pt=i=>[x+(1-hd.l[i].x)*pw,y+hd.l[i].y*ph];
-    const col=hd.gun?'#ffb347':hd.open?'#9fe3a0':'#fff3dc';
-    BONES.forEach(([a,b])=>line(ctx,[pt(a),pt(b)],2,col));
-    ctx.fillStyle=col;hd.l.forEach((_,i)=>{const[p,q]=pt(i);ell(ctx,p,q,2.2,2.2)});
-    if(hd.gun){const[p,q]=pt(4);ctx.strokeStyle=hd.thumb<.3?'#ff5a3a':'#ffd77a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p,q,6,0,Math.PI*2);ctx.stroke()}
-  });
+  skel(x,y,pw,ph,2);
   ctx.strokeStyle='#f6a23c';ctx.lineWidth=2;ctx.strokeRect(x,y,pw,ph);
-  const lab=!handsNow.length?'No veo tu mano':handsNow.map(hd=>hd.name+(hd.high?' · arriba':hd.low?' · en la funda':'')).join('  |  ');
+  const lab=!handsNow.length?'No veo tu mano':handsNow.map(hd=>hd.name+(hd.gun?' · ¡bang!':' · en la funda')).join('  |  ');
   ctx.fillStyle='rgba(20,8,5,.85)';ctx.fillRect(x,y-24,pw,24);
   ctx.font='600 13px "Work Sans",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
   ctx.fillStyle=handsNow.some(hd=>hd.gun)?'#ffb347':'#fbecd2';ctx.fillText(lab,x+8,y-12,pw-16);
   if(hold.k&&(hold.k=='i'||hold.k=='m'||hold.k=='r')){const q=clamp((t-hold.t)/(hold.k=='i'?900:hold.k=='m'?700:600));ctx.fillStyle='#f6a23c';ctx.fillRect(x,y+ph-4,pw*q,4)}
+}
+
+function skel(x,y,pw,ph,lw){
+  handsNow.forEach(hd=>{
+    const pt=i=>[x+(1-hd.l[i].x)*pw,y+hd.l[i].y*ph];
+    const col=hd.gun?'#ffb347':hd.open?'#9fe3a0':'#fff3dc';
+    BONES.forEach(([a,b])=>line(ctx,[pt(a),pt(b)],lw,col));
+    ctx.fillStyle=col;hd.l.forEach((_,i)=>{const[p,q]=pt(i);ell(ctx,p,q,lw*1.1,lw*1.1)});
+    // marca de cada dedo: verde si está como debe para la pistola
+    [[8,0,1],[12,1,1],[16,2,0],[20,3,0]].forEach(([tip,k,want])=>{
+      const ok=want?hd.fi[k]:hd.curl[k];const[p,q]=pt(tip);
+      ctx.strokeStyle=ok?'#7be07b':'#ff6a4a';ctx.lineWidth=lw;ctx.beginPath();ctx.arc(p,q,lw*3.5,0,Math.PI*2);ctx.stroke();
+    });
+  });
+}
+
+/* ---------- tutorial con la mano ---------- */
+const TUT=[
+  {t:'Encendiendo la cámara',d:'Da permiso para usar la cámara cuando el navegador lo pida.'},
+  {t:'Muestra tu mano',d:'Pon la mano delante de la cámara, a unos 40–60 cm, con buena luz. Verás puntos encima de tus dedos.'},
+  {t:'Mano en la funda',d:'Relaja la mano: abierta o en puño. Así esperas la campana, con el revólver guardado.'},
+  {t:'¡Haz la pistola!',d:'Estira el índice y el corazón hacia la pantalla. Dobla el anular y el meñique. El pulgar, arriba. Los círculos de los dedos se ponen verdes.'},
+  {t:'Apunta',d:'Sin deshacer la pistola, mueve la mano hasta que la mira entre en el blanco.'},
+  {t:'Desenfunda rápido',d:'Relaja la mano y vuelve a hacer la pistola de golpe. ¡Eso es un disparo!'},
+  {t:'¡Ya sabes disparar!',d:'En el duelo: mano relajada hasta la campana y ¡FUEGO!, luego haz la pistola. Si la haces antes, es trampa. Muestra la mano abierta o toca aquí para empezar.'},
+];
+function startTut(){
+  tut={s:camOn?1:0,t:now(),relaxed:0,bang:0,tx:.72,ty:.38};hold={k:'',t:0};
+  if(phase=='wait'||phase=='fire')setPhase('menu');
+  if(!camOn)startCam();
+}
+function endTut(play){
+  tut=null;hold={k:'',t:0};try{localStorage.setItem('duelo-tut','1')}catch(e){}
+  if(play)startSolo();
+}
+function tutNext(){tut.s++;tut.t=now();hold={k:'',t:0};clk()}
+function tutLogic(t){
+  const all=handsNow,h=all.length?all.reduce((a,b)=>Math.abs(a.cx-.5)<=Math.abs(b.cx-.5)?a:b):null;
+  if(h){const[ax,ay]=aimOf(h);mx=mx<0?ax:lerp(mx,ax,.5);my=my<0?ay:lerp(my,ay,.5)}
+  const s=tut.s;
+  if(s==1&&holdFor('t1',!!h,t,600))tutNext();
+  else if(s==2&&holdFor('t2',!!(h&&!h.gun),t,900))tutNext();
+  else if(s==3&&holdFor('t3',!!(h&&h.gun),t,900))tutNext();
+  else if(s==4){const r=Math.max(40,70*U());holdFor('t4',!!(h&&h.gun&&Math.hypot(mx-tut.tx*W,my-tut.ty*H)<r),t,600)&&tutNext()}
+  else if(s==5){
+    if(h&&!h.gun)tut.relaxed=1;
+    if(h&&h.gun&&tut.relaxed){bang();shake=8;tut.bang=t;tutNext()}
+  }
+  else if(s==6&&t-tut.t>1500&&holdFor('t6',!!(h&&h.open),t,700))endTut(1);
+}
+function tutTap(x,y){
+  const b=tutSkip();
+  if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h){endTut(0);return}
+  if(tut.s==6)endTut(1);
+  else if(tut.s==0&&!camOn)startCam();
+}
+const tutSkip=()=>({x:W-130,y:10,w:120,h:40});
+function drawTut(t){
+  if(tut.s==0&&camOn)tutNext();
+  const st=TUT[tut.s];
+  ctx.fillStyle='rgba(16,7,4,.93)';ctx.fillRect(0,0,W,H);
+  const b=tutSkip();ctx.fillStyle='#5b3424';ctx.fillRect(b.x,b.y,b.w,b.h);
+  T('Saltar',b.x+b.w/2,b.y+b.h/2,14,'#fbecd2','Work Sans','center','600');
+  T(`Tutorial · paso ${Math.max(1,tut.s)} de 6`,16,30,14,'#f6c46a','Work Sans','left','600');
+  T(st.t,W/2,H*.11,26,'#f6a23c','Rye');
+  T(st.d,W/2,H*.2,15,'#fbecd2','Work Sans','center','500');
+  // cámara grande
+  const ph=Math.min(H*.46,(W-40)*.75),pw=ph/.75,x=(W-pw)/2,y=H*.29;
+  ctx.fillStyle='#2a140c';ctx.fillRect(x,y,pw,ph);
+  if(camOn&&video&&video.readyState>=2)g0(ctx,()=>{ctx.beginPath();ctx.rect(x,y,pw,ph);ctx.clip();ctx.translate(x+pw,y);ctx.scale(-1,1);ctx.drawImage(video,0,0,pw,ph)});
+  ctx.fillStyle='rgba(20,8,5,.2)';ctx.fillRect(x,y,pw,ph);
+  skel(x,y,pw,ph,3);
+  ctx.strokeStyle='#f6a23c';ctx.lineWidth=3;ctx.strokeRect(x,y,pw,ph);
+  if(!camOn)T(camMsg||'Toca aquí para encender la cámara',W/2,y+ph/2,15,'#fff3dc','Work Sans','center','600');
+  else if(!handsNow.length)T(t-lastHand>3000?'No veo tu mano: acércala, que se vea entera y con luz':'Buscando tu mano…',W/2,y+ph/2,15,'#fff3dc','Work Sans','center','600');
+  // lista de dedos
+  const h=handsNow[0],cy=y+ph+22*U();
+  if(h&&tut.s>=2&&tut.s<6){
+    const items=[['Índice estirado',h.fi[0]],['Corazón estirado',h.fi[1]],['Anular doblado',h.curl[2]],['Meñique doblado',h.curl[3]]];
+    const cw=Math.min(170,(W-20)/4);
+    items.forEach(([n,ok],i)=>{const cx=W/2+(i-1.5)*cw;ctx.fillStyle=ok?'rgba(60,140,60,.85)':'rgba(150,50,35,.85)';ctx.fillRect(cx-cw/2+3,cy-14,cw-6,28);
+      T((ok?'✓ ':'✗ ')+n,cx,cy,12,'#fff3dc','Work Sans','center','600')});
+    T('Leo: '+h.name,W/2,cy+30*U(),15,h.gun?'#ffb347':'#fbecd2','Work Sans','center','700');
+  }
+  // barra de progreso del gesto
+  if(hold.k&&hold.k[0]=='t'){const ms={t1:600,t2:900,t3:900,t4:600,t6:700}[hold.k]||800;ctx.fillStyle='#f6a23c';ctx.fillRect(x,y+ph-6,pw*clamp((t-hold.t)/ms),6)}
+  // apuntar al blanco
+  if(tut.s==4){
+    const r=Math.max(40,70*U()),tx=tut.tx*W,ty=tut.ty*H;
+    ctx.lineWidth=4;['#fff3dc','#c0392b','#fff3dc'].forEach((c,i)=>{ctx.strokeStyle=c;ctx.beginPath();ctx.arc(tx,ty,r*(1-i*.33),0,Math.PI*2);ctx.stroke()});
+    if(mx>=0){ctx.strokeStyle='#ffb347';ctx.lineWidth=3;ctx.beginPath();ctx.arc(mx,my,14,0,Math.PI*2);ctx.moveTo(mx-22,my);ctx.lineTo(mx+22,my);ctx.moveTo(mx,my-22);ctx.lineTo(mx,my+22);ctx.stroke()}
+  }
+  if(tut.bang&&t-tut.bang<400){ctx.fillStyle=`rgba(255,230,160,${.5*(1-(t-tut.bang)/400)})`;ctx.fillRect(0,0,W,H);T('¡BANG!',W/2,H*.5,60,'#fff3dc','Rye')}
 }
 
 hud();

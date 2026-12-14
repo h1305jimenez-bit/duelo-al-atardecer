@@ -1076,8 +1076,8 @@ function tutTap(x,y){
 const inB=(b,x,y)=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h;
 function tutBtns(){
   const h=Math.max(44,48*U());
-  if(W>H*1.4){const w=Math.min((W-50)/2,330),y=H-h-14;return{cam:{x:W/2-w-6,y,w,h},touch:{x:W/2+6,y,w,h}}}
-  const w=Math.min(W-40,360),x=(W-w)/2,y=H-h*2-34;
+  if(W>H*1.4){const w=Math.min((W-50)/2,330*Math.max(1,U())),y=H-h-14;return{cam:{x:W/2-w-6,y,w,h},touch:{x:W/2+6,y,w,h}}}
+  const w=Math.min(W-40,360*Math.max(1,U())),x=(W-w)/2,y=H-h*2-34;
   return{cam:{x,y,w,h},touch:{x,y:y+h+12,w,h}};
 }
 function btn(b,label,main){
@@ -1134,7 +1134,7 @@ function drawTut(t){
   T(st.t,W/2,H*.11,26,'#f6a23c','Rye');
   T(st.d,W/2,H*.2,15,'#fbecd2','Work Sans','center','500');
   if(tut.s==0){
-    const a=tutBtns(),top=H*.27,bot=a.cam.y-14,sz=Math.min((W-40)/3/1.6,(bot-top)/1.95,150),cy=(top+bot)/2,gap=sz*1.65;
+    const a=tutBtns(),top=H*.27,bot=a.cam.y-14,sz=Math.min((W-40)/3/1.6,(bot-top)/1.95,150*Math.max(1,U())),cy=(top+bot)/2,gap=sz*1.65;
     poseCard(W/2-gap,cy,sz,'fist',1,'Mano relajada','= funda. Espera.',t);
     poseCard(W/2,cy,sz,'gun',2,'¡FUEGO! Pistola','= ¡disparas!',t);
     poseCard(W/2+gap,cy,sz,'open',3,'Mano abierta','= seguir',t);

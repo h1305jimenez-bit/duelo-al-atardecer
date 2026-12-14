@@ -25,9 +25,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",s
 button{font:600 16px "Work Sans",sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--sun);color:#2a120c;cursor:pointer}
 button.alt{background:#5b3424;color:var(--ink)}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#bMenu,#bCam{min-height:36px;padding:0 14px;font-size:14px;background:#5b3424;color:var(--ink)}
+#bMenu,#bCam,#bTut2{min-height:36px;padding:0 14px;font-size:14px;background:#5b3424;color:var(--ink)}
 #bCam.on{background:var(--sun);color:#2a120c}
-body.duel #bMenu,body.duel #bCam{visibility:hidden}
+body.duel #bMenu,body.duel #bCam,body.duel #bTut2{visibility:hidden}
 #panel{position:fixed;inset:0;z-index:5;background:rgba(26,12,8,.97);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 #panel[hidden]{display:none}
 .wrap{max-width:1100px;margin:0 auto}
@@ -65,7 +65,7 @@ kbd{font:600 14px "Work Sans",sans-serif;background:#5b3424;border-radius:5px;pa
 </style>
 </head>
 <body>
-<div class="hud"><span id="hL">Modo historia</span><span id="hM"></span><button id="bCam">Cámara</button><button id="bMenu">Menú</button></div>
+<div class="hud"><span id="hL">Modo historia</span><span id="hM"></span><button id="bTut2">Tutorial</button><button id="bCam">Cámara</button><button id="bMenu">Menú</button></div>
 <canvas id="cv" aria-label="Duelo en primera persona"></canvas>
 
 <div id="panel" hidden>
@@ -351,6 +351,7 @@ $('bMenu').addEventListener('click',e=>{if(phase=='wait'||phase=='fire')return;o
 $('bClose').addEventListener('click',()=>{au();openPanel(false)});
 $('bSolo').addEventListener('click',()=>{au();startSolo();openPanel(false)});
 $('bTut').addEventListener('click',()=>{au();openPanel(false);startTut()});
+$('bTut2').addEventListener('click',e=>{au();openPanel(false);startTut();e.currentTarget.blur()});
 $('bDuo').addEventListener('click',()=>{au();startDuo();openPanel(false)});
 $('bSnd').addEventListener('click',e=>{muted=!muted;e.currentTarget.textContent='Sonido: '+(muted?'no':'sí')});
 const fsOk=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
@@ -921,7 +922,8 @@ async function startCam(){
     }
     camOn=true;camMsg='';camBtn.textContent='Cámara: sí';lastHand=now();hud();
     let seen=0;try{seen=localStorage.getItem('duelo-tut')}catch(e){}
-    if(!seen&&!tut&&(phase=='menu'||phase=='intro'||phase=='result'||phase=='over'))startTut();
+    if(tut&&tut.s==0)tutNext();
+    else if(!seen&&!tut&&(phase=='menu'||phase=='intro'||phase=='result'||phase=='over')){startTut();tutNext()}
   }catch(e){
     camMsg=e&&e.name=='NotAllowedError'?'No diste permiso para la cámara. Puedes jugar tocando la pantalla.':'No se pudo abrir la cámara o el lector de manos ('+((e&&(e.message||e.name))||'error')+'). Prueba en Chrome o Safari actualizados.';
     stopCam(1);setTimeout(()=>{if(!camOn)camMsg=''},9000);
@@ -1030,7 +1032,7 @@ function skel(x,y,pw,ph,lw){
 
 /* ---------- tutorial con la mano ---------- */
 const TUT=[
-  {t:'Encendiendo la cámara',d:'Da permiso para usar la cámara cuando el navegador lo pida.'},
+  {t:'Así se juega con la mano',d:'Tu mano es el revólver. Mira las tres posturas y luego practícalas con la cámara.'},
   {t:'Muestra tu mano',d:'Pon la mano delante de la cámara, a unos 40–60 cm, con buena luz. Verás puntos encima de tus dedos.'},
   {t:'Mano en la funda',d:'Relaja la mano: abierta o en puño. Así esperas la campana, con el revólver guardado.'},
   {t:'¡Haz la pistola!',d:'Estira el índice y el corazón hacia la pantalla. Dobla el anular y el meñique. El pulgar, arriba. Los círculos de los dedos se ponen verdes.'},
@@ -1039,9 +1041,8 @@ const TUT=[
   {t:'¡Ya sabes disparar!',d:'En el duelo: mano relajada hasta la campana y ¡FUEGO!, luego haz la pistola. Si la haces antes, es trampa. Muestra la mano abierta o toca aquí para empezar.'},
 ];
 function startTut(){
-  tut={s:camOn?1:0,t:now(),relaxed:0,bang:0,tx:.72,ty:.38};hold={k:'',t:0};
+  tut={s:0,t:now(),relaxed:0,bang:0,tx:.72,ty:.38};hold={k:'',t:0};
   if(phase=='wait'||phase=='fire')setPhase('menu');
-  if(!camOn)startCam();
 }
 function endTut(play){
   tut=null;hold={k:'',t:0};try{localStorage.setItem('duelo-tut','1')}catch(e){}
@@ -1065,25 +1066,95 @@ function tutLogic(t){
 function tutTap(x,y){
   const b=tutSkip();
   if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h){endTut(0);return}
-  if(tut.s==6)endTut(1);
-  else if(tut.s==0&&!camOn)startCam();
+  if(tut.s==6){endTut(1);return}
+  if(tut.s==0){
+    const a=tutBtns();
+    if(inB(a.cam,x,y)){au();if(camOn)tutNext();else{tut.wantCam=1;startCam()}}
+    else if(inB(a.touch,x,y)){endTut(0);startSolo()}
+  }else if(!camOn&&!camMsg.startsWith('Pidiendo')&&!camMsg.startsWith('Cargando'))startCam();
+}
+const inB=(b,x,y)=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h;
+function tutBtns(){
+  const h=Math.max(44,48*U());
+  if(W>H*1.4){const w=Math.min((W-50)/2,330),y=H-h-14;return{cam:{x:W/2-w-6,y,w,h},touch:{x:W/2+6,y,w,h}}}
+  const w=Math.min(W-40,360),x=(W-w)/2,y=H-h*2-34;
+  return{cam:{x,y,w,h},touch:{x,y:y+h+12,w,h}};
+}
+function btn(b,label,main){
+  ctx.fillStyle=main?'#f6a23c':'#5b3424';ctx.fillRect(b.x,b.y,b.w,b.h);
+  ctx.strokeStyle='rgba(255,240,210,.35)';ctx.lineWidth=1.5;ctx.strokeRect(b.x+.5,b.y+.5,b.w-1,b.h-1);
+  T(label,b.x+b.w/2,b.y+b.h/2,15,main?'#2a120c':'#fbecd2','Work Sans','center','700');
+}
+/* dibujos de las posturas de la mano */
+function pill(g,x,y,w,h,rot){g.save();g.translate(x,y);g.rotate(rot||0);const r=Math.min(w,h)/2;g.beginPath();g.moveTo(-w/2+r,-h/2);g.arcTo(w/2,-h/2,w/2,h/2,r);g.arcTo(w/2,h/2,-w/2,h/2,r);g.arcTo(-w/2,h/2,-w/2,-h/2,r);g.arcTo(-w/2,-h/2,w/2,-h/2,r);g.closePath();g.fill();g.stroke();g.restore()}
+function drawPose(cx,cy,sz,kind,t){
+  const g=ctx,u=sz/100;g.save();g.translate(cx,cy);
+  g.fillStyle='#e8b58a';g.strokeStyle='#7a4a2e';g.lineWidth=Math.max(1.5,2.2*u);g.lineJoin='round';
+  if(kind=='open'){
+    [[-27,-42,-.12,46],[-9,-50,-.04,54],[9,-49,.04,52],[26,-40,.12,42]].forEach(([x,y,r,l])=>pill(g,x*u,y*u,15*u,l*u,r));
+    pill(g,-40*u,4*u,15*u,40*u,-.9);
+    pill(g,0,12*u,66*u,56*u,0);
+    g.fillStyle='#d99f72';pill(g,0,48*u,36*u,22*u,0);
+  }else if(kind=='fist'){
+    pill(g,0,6*u,66*u,60*u,0);
+    [-24,-8,8,24].forEach(x=>pill(g,x*u,-22*u,17*u,20*u,0));
+    pill(g,-6*u,4*u,46*u,15*u,-.15);
+    g.fillStyle='#d99f72';pill(g,0,46*u,36*u,22*u,0);
+  }else{ // pistola vista de lado: índice y corazón hacia delante, pulgar arriba
+    const k=Math.sin((t||0)/300)*.06;g.rotate(-k);
+    g.fillStyle='#d99f72';pill(g,-44*u,22*u,34*u,26*u,0);
+    g.fillStyle='#e8b58a';
+    pill(g,-12*u,14*u,56*u,52*u,0);
+    pill(g,6*u,30*u,24*u,16*u,0);pill(g,2*u,42*u,22*u,14*u,0);
+    pill(g,36*u,-6*u,64*u,15*u,0);pill(g,34*u,8*u,60*u,15*u,0);
+    pill(g,-20*u,-20*u,15*u,40*u,-.25);
+    g.strokeStyle='rgba(255,200,120,.9)';g.lineWidth=2.5*u;
+    [[74,-10,92,-18],[76,0,96,0],[74,10,92,18]].forEach(([a,b,c,d])=>{g.beginPath();g.moveTo(a*u,b*u);g.lineTo(c*u,d*u);g.stroke()});
+  }
+  g.restore();
+}
+function poseCard(cx,cy,sz,kind,num,title,sub,t){
+  const w=sz*1.55,h=sz*1.9;
+  ctx.fillStyle='rgba(70,36,20,.75)';ctx.fillRect(cx-w/2,cy-h/2,w,h);
+  ctx.strokeStyle='rgba(246,162,60,.6)';ctx.lineWidth=1.5;ctx.strokeRect(cx-w/2,cy-h/2,w,h);
+  drawPose(cx,cy-h*.08,sz*.8,kind,t);
+  const px=Math.max(12,Math.min(15,sz*.14));
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font=`700 ${px}px "Work Sans",sans-serif`;ctx.fillStyle='#f6c46a';ctx.fillText(num+'. '+title,cx,cy+h*.33,w-8);
+  ctx.font=`500 ${px*.88}px "Work Sans",sans-serif`;ctx.fillStyle='#fbecd2';ctx.fillText(sub,cx,cy+h*.43,w-8);
 }
 const tutSkip=()=>({x:W-130,y:10,w:120,h:40});
 function drawTut(t){
-  if(tut.s==0&&camOn)tutNext();
+  if(tut.s==0&&camOn&&tut.wantCam)tutNext();
   const st=TUT[tut.s];
   ctx.fillStyle='rgba(16,7,4,.93)';ctx.fillRect(0,0,W,H);
   const b=tutSkip();ctx.fillStyle='#5b3424';ctx.fillRect(b.x,b.y,b.w,b.h);
   T('Saltar',b.x+b.w/2,b.y+b.h/2,14,'#fbecd2','Work Sans','center','600');
-  T(`Tutorial · paso ${Math.max(1,tut.s)} de 6`,16,30,14,'#f6c46a','Work Sans','left','600');
+  T(tut.s?`Tutorial · paso ${tut.s} de 6`:'Tutorial',16,30,14,'#f6c46a','Work Sans','left','600');
   T(st.t,W/2,H*.11,26,'#f6a23c','Rye');
   T(st.d,W/2,H*.2,15,'#fbecd2','Work Sans','center','500');
+  if(tut.s==0){
+    const a=tutBtns(),top=H*.27,bot=a.cam.y-14,sz=Math.min((W-40)/3/1.6,(bot-top)/1.95,150),cy=(top+bot)/2,gap=sz*1.65;
+    poseCard(W/2-gap,cy,sz,'fist',1,'Mano relajada','= funda. Espera.',t);
+    poseCard(W/2,cy,sz,'gun',2,'¡FUEGO! Pistola','= ¡disparas!',t);
+    poseCard(W/2+gap,cy,sz,'open',3,'Mano abierta','= seguir',t);
+    btn(a.cam,camMsg&&!camOn?camMsg:(camOn?'Practicar con la cámara':'Encender la cámara y practicar'),1);
+    btn(a.touch,'Jugar tocando la pantalla',0);
+    return;
+  }
   // cámara grande
   const ph=Math.min(H*.46,(W-40)*.75),pw=ph/.75,x=(W-pw)/2,y=H*.29;
   ctx.fillStyle='#2a140c';ctx.fillRect(x,y,pw,ph);
   if(camOn&&video&&video.readyState>=2)g0(ctx,()=>{ctx.beginPath();ctx.rect(x,y,pw,ph);ctx.clip();ctx.translate(x+pw,y);ctx.scale(-1,1);ctx.drawImage(video,0,0,pw,ph)});
   ctx.fillStyle='rgba(20,8,5,.2)';ctx.fillRect(x,y,pw,ph);
   skel(x,y,pw,ph,3);
+  // dibujo de la postura que se pide
+  const want={2:'open',3:'gun',4:'gun',5:'gun'}[tut.s];
+  if(want){
+    const room=x-16,sz=Math.min(110,room/1.6,ph/1.95);
+    if(sz>=45)poseCard(x/2,y+ph/2,sz,want==='gun'?'gun':'open',tut.s==2?'Así':'Así','',t);
+    else{ctx.fillStyle='rgba(70,36,20,.85)';ctx.fillRect(x+6,y+6,ph*.42,ph*.42);drawPose(x+6+ph*.21,y+6+ph*.21,ph*.3,want,t)}
+  }
   ctx.strokeStyle='#f6a23c';ctx.lineWidth=3;ctx.strokeRect(x,y,pw,ph);
   if(!camOn)T(camMsg||'Toca aquí para encender la cámara',W/2,y+ph/2,15,'#fff3dc','Work Sans','center','600');
   else if(!handsNow.length)T(t-lastHand>3000?'No veo tu mano: acércala, que se vea entera y con luz':'Buscando tu mano…',W/2,y+ph/2,15,'#fff3dc','Work Sans','center','600');
@@ -1108,6 +1179,7 @@ function drawTut(t){
 }
 
 hud();
+try{if(!localStorage.getItem('duelo-tut'))startTut()}catch(e){startTut()}
 if(document.fonts&&document.fonts.load)document.fonts.load('40px Rye').then(()=>{bgKey='';shop()}).catch(()=>{});
 requestAnimationFrame(frame);
 }
